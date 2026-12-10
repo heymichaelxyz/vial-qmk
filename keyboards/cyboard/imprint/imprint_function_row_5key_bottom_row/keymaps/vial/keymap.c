@@ -106,3 +106,59 @@ const uint16_t PROGMEM keymaps[][MATRIX_ROWS][MATRIX_COLS] = {
                                                        _______, _______, _______,   _______, _______, _______
     )
 };
+// ===== Layer lighting: dark board, color-coded keys on layers 1 and 2 =====
+#ifdef RGB_MATRIX_ENABLE
+enum { C_OFF, C_NAV, C_NUM, C_EDIT, C_SYS, C_MEDIA, C_HELD };
+
+static const uint8_t PALETTE[][3] = {
+    {0, 0, 0},       // off
+    {40, 120, 255},  // navigation: blue
+    {140, 90, 255},  // numpad: purple
+    {255, 80, 30},   // editing: coral
+    {200, 200, 200}, // system: soft white
+    {255, 40, 140},  // media: pink
+    {0, 220, 140},   // held layer key: teal
+};
+
+typedef struct { uint8_t row, col, color; } lit_t;
+
+// Layer 1: Nav and numpad (matrix row, col, color)
+static const lit_t NAV_KEYS[] = {
+    {6,5,C_SYS},                                                     // F12
+    {4,4,C_SYS}, {4,3,C_NAV}, {4,2,C_NAV}, {4,1,C_NAV}, {4,0,C_SYS}, // Esc Home Up End Win
+    {3,4,C_EDIT},{3,3,C_NAV}, {3,2,C_NAV}, {3,1,C_NAV}, {3,0,C_SYS}, // Save Left Down Right Enter
+    {2,4,C_EDIT},{2,3,C_EDIT},{2,2,C_EDIT},{2,1,C_EDIT},{2,0,C_EDIT},// Undo Cut Copy Paste Redo
+    {12,1,C_NUM},{12,2,C_NUM},{12,3,C_NUM},{12,4,C_NUM},             // / * - =
+    {11,0,C_SYS},{11,1,C_NUM},{11,2,C_NUM},{11,3,C_NUM},{11,4,C_NUM},// NumLock 7 8 9 +
+    {10,1,C_NUM},{10,2,C_NUM},{10,3,C_NUM},{10,4,C_NUM},             // 4 5 6 ,
+    {9,0,C_NUM}, {9,1,C_NUM}, {9,2,C_NUM}, {9,3,C_NUM}, {9,4,C_NUM}, {9,5,C_NUM}, // 0 1 2 3 . Enter
+    {0,6,C_HELD},                                                    // Nav thumb key
+};
+
+// Layer 2: Media
+static const lit_t MEDIA_KEYS[] = {
+    {4,4,C_MEDIA},{4,3,C_MEDIA},{4,2,C_MEDIA}, // Prev Play Next
+    {3,4,C_MEDIA},{3,3,C_MEDIA},{3,2,C_MEDIA}, // Vol- Mute Vol+
+    {2,4,C_SYS},  {2,3,C_SYS},                 // Caps Word, Print Screen
+    {7,6,C_HELD},                              // Media thumb key
+};
+
+static void paint_keys(const lit_t *keys, uint8_t count, uint8_t led_min, uint8_t led_max) {
+    uint8_t v = rgb_matrix_get_val();
+    for (uint8_t i = 0; i < count; i++) {
+        uint8_t led = g_led_config.matrix_co[keys[i].row][keys[i].col];
+        if (led == NO_LED || led < led_min || led >= led_max) continue;
+        const uint8_t *c = PALETTE[keys[i].color];
+        rgb_matrix_set_color(led, c[0] * v / 255, c[1] * v / 255, c[2] * v / 255);
+    }
+}
+
+bool rgb_matrix_indicators_advanced_user(uint8_t led_min, uint8_t led_max) {
+    uint8_t layer = get_highest_layer(layer_state);
+    if (layer != 1 && layer != 2) return false; // base layer: normal Vial lighting
+    for (uint8_t i = led_min; i < led_max; i++) rgb_matrix_set_color(i, 0, 0, 0);
+    if (layer == 1) paint_keys(NAV_KEYS, ARRAY_SIZE(NAV_KEYS), led_min, led_max);
+    else            paint_keys(MEDIA_KEYS, ARRAY_SIZE(MEDIA_KEYS), led_min, led_max);
+    return false;
+}
+#endif
