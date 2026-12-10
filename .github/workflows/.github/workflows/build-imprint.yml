@@ -1,0 +1,25 @@
+name: Build Imprint firmware
+
+on:
+  workflow_dispatch:
+
+jobs:
+  build:
+    runs-on: ubuntu-latest
+    container: ghcr.io/qmk/qmk_cli
+    steps:
+      - name: Get the code
+        uses: actions/checkout@v4
+        with:
+          submodules: recursive
+
+      - name: Build
+        run: |
+          git config --global --add safe.directory '*'
+          make cyboard/imprint/imprint_function_row_5key_bottom_row:vial
+
+      - name: Save firmware
+        uses: actions/upload-artifact@v4
+        with:
+          name: imprint-firmware
+          path: "*.uf2"
