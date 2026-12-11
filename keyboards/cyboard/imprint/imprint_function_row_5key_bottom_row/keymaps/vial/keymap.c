@@ -106,41 +106,65 @@ const uint16_t PROGMEM keymaps[][MATRIX_ROWS][MATRIX_COLS] = {
                                                        _______, _______, _______,   _______, _______, _______
     )
 };
-// ===== Layer lighting: dark board, color-coded keys on layers 1 and 2 =====
+// ===== Lighting: magenta base with green keypress flash and colored modifiers; dark board with color-coded keys on Nav and Numpad =====
+// Set Vial's RGB Effect to Solid Color; on the base layer this code draws every key.
 #ifdef RGB_MATRIX_ENABLE
-enum { C_OFF, C_NAV, C_NUM, C_EDIT, C_SYS, C_MEDIA, C_HELD };
+enum { C_OFF, C_NAV, C_EDIT, C_CAPTURE, C_MEDIA, C_SYS, C_NUM, C_TOBASE, C_SHIFT, C_CTRL, C_ALT, C_TAB, C_NAVKEY };
 
 static const uint8_t PALETTE[][3] = {
     {0, 0, 0},       // off
-    {40, 120, 255},  // navigation: blue
-    {140, 90, 255},  // numpad: purple
-    {255, 80, 30},   // editing: coral
-    {200, 200, 200}, // system: soft white
-    {255, 40, 140},  // media: pink
-    {0, 220, 140},   // held layer key: teal
+    {30, 75, 255},   // navigation: blue        #1E4BFF
+    {255, 106, 0},   // edit shortcuts: orange  #FF6A00
+    {0, 229, 255},   // print screen: cyan      #00E5FF
+    {140, 255, 0},   // media: lime             #8CFF00
+    {242, 242, 255}, // utility: soft white     #F2F2FF
+    {140, 90, 255},  // numpad: purple          #8C5AFF
+    {255, 23, 209},  // to base: base magenta   #FF17D1
+    {23, 168, 255},  // shift: sky blue         #17A8FF
+    {255, 106, 46},  // ctrl: coral             #FF6A2E
+    {255, 194, 26},  // alt: amber              #FFC21A
+    {242, 242, 255}, // tab: soft white         #F2F2FF
+    {23, 255, 209},  // nav tap-dance key: teal #17FFD1
 };
 
-typedef struct { uint8_t row, col, color; } lit_t;
+static const uint8_t BASE_RGB[3]  = {255, 23, 209}; // base: magenta  #FF17D1
+static const uint8_t FLASH_RGB[3] = {23, 255, 69};  // keypress flash: green #17FF45
+#define FLASH_MS 400 // how long a keypress flash takes to fade
 
-// Layer 1: Nav and numpad (matrix row, col, color)
+#define DIM_PCT 40 // pinky backups glow at this % of the thumb keys
+
+typedef struct { uint8_t row, col, color, dim; } lit_t;
+
+// Layer 0: modifiers drawn over the magenta base (matrix row, col, color, dim)
+static const lit_t BASE_KEYS[] = {
+    {0,2,C_CTRL,0}, {0,1,C_TAB,0},                  // left thumb upper: LCtrl, Tab
+    {0,7,C_SHIFT,0},{0,6,C_ALT,0}, {0,5,C_NAVKEY,0}, // left thumb lower: OSM LShift, LAlt, Nav tap dance
+    {7,6,C_SHIFT,0},                                // right thumb: OSM RShift
+    {4,5,C_TAB,1}, {3,5,C_CTRL,1}, {2,5,C_SHIFT,1}, // left pinky backups: Tab, LCtrl, LShift
+    {9,5,C_SHIFT,1},                                // right pinky backup: RShift
+};
+
+// Layer 1: Nav
 static const lit_t NAV_KEYS[] = {
-    {6,5,C_SYS},                                                     // F12
-    {4,4,C_SYS}, {4,3,C_NAV}, {4,2,C_NAV}, {4,1,C_NAV}, {4,0,C_SYS}, // Esc Home Up End Win
-    {3,4,C_EDIT},{3,3,C_NAV}, {3,2,C_NAV}, {3,1,C_NAV}, {3,0,C_SYS}, // Save Left Down Right Enter
-    {2,4,C_EDIT},{2,3,C_EDIT},{2,2,C_EDIT},{2,1,C_EDIT},{2,0,C_EDIT},// Undo Cut Copy Paste Redo
-    {12,1,C_NUM},{12,2,C_NUM},{12,3,C_NUM},{12,4,C_NUM},             // / * - =
-    {11,0,C_SYS},{11,1,C_NUM},{11,2,C_NUM},{11,3,C_NUM},{11,4,C_NUM},// NumLock 7 8 9 +
-    {10,1,C_NUM},{10,2,C_NUM},{10,3,C_NUM},{10,4,C_NUM},             // 4 5 6 ,
-    {9,0,C_NUM}, {9,1,C_NUM}, {9,2,C_NUM}, {9,3,C_NUM}, {9,4,C_NUM}, {9,5,C_NUM}, // 0 1 2 3 . Enter
-    {0,6,C_HELD},                                                    // Nav thumb key
+    {6,5,C_SYS,0},                                                               // F12
+    {4,4,C_SYS,0}, {4,3,C_NAV,0}, {4,2,C_NAV,0}, {4,1,C_NAV,0}, {4,0,C_SYS,0},   // Esc Home Up End Win
+    {3,4,C_EDIT,0},{3,3,C_NAV,0}, {3,2,C_NAV,0}, {3,1,C_NAV,0}, {3,0,C_SYS,0},   // Save Left Down Right Enter
+    {2,5,C_CAPTURE,0},                                                           // Print Screen
+    {2,4,C_EDIT,0},{2,3,C_EDIT,0},{2,2,C_EDIT,0},{2,1,C_EDIT,0},{2,0,C_EDIT,0},  // Undo Cut Copy Paste Redo
+    {11,1,C_MEDIA,0},{11,2,C_MEDIA,0},{11,3,C_MEDIA,0},                          // Prev Play Next
+    {10,1,C_MEDIA,0},{10,2,C_MEDIA,0},{10,3,C_MEDIA,0},                          // Vol- Mute Vol+
+    {9,1,C_SYS,0},                                                               // Caps Word
+    {0,5,C_TOBASE,0},                                                            // To base
 };
 
-// Layer 2: Media
-static const lit_t MEDIA_KEYS[] = {
-    {4,4,C_MEDIA},{4,3,C_MEDIA},{4,2,C_MEDIA}, // Prev Play Next
-    {3,4,C_MEDIA},{3,3,C_MEDIA},{3,2,C_MEDIA}, // Vol- Mute Vol+
-    {2,4,C_SYS},  {2,3,C_SYS},                 // Caps Word, Print Screen
-    {7,6,C_HELD},                              // Media thumb key
+// Layer 2: Numpad (left hand)
+static const lit_t NUM_KEYS[] = {
+    {5,4,C_SYS,0}, {5,3,C_NUM,0}, {5,2,C_NUM,0}, {5,1,C_NUM,0}, {5,0,C_NUM,0},   // NumLock / * - =
+    {4,4,C_SYS,0}, {4,3,C_NUM,0}, {4,2,C_NUM,0}, {4,1,C_NUM,0}, {4,0,C_NUM,0},   // Esc 7 8 9 +
+    {3,4,C_SYS,0}, {3,3,C_NUM,0}, {3,2,C_NUM,0}, {3,1,C_NUM,0}, {3,0,C_NUM,0},   // Bksp 4 5 6 Enter
+    {2,3,C_NUM,0}, {2,2,C_NUM,0}, {2,1,C_NUM,0}, {2,0,C_NUM,0},                  // 1 2 3 .
+    {0,3,C_NUM,0},                                                               // 0 (Space key)
+    {0,5,C_TOBASE,0},                                                            // To base
 };
 
 static void paint_keys(const lit_t *keys, uint8_t count, uint8_t led_min, uint8_t led_max) {
@@ -149,16 +173,45 @@ static void paint_keys(const lit_t *keys, uint8_t count, uint8_t led_min, uint8_
         uint8_t led = g_led_config.matrix_co[keys[i].row][keys[i].col];
         if (led == NO_LED || led < led_min || led >= led_max) continue;
         const uint8_t *c = PALETTE[keys[i].color];
-        rgb_matrix_set_color(led, c[0] * v / 255, c[1] * v / 255, c[2] * v / 255);
+        uint16_t s = keys[i].dim ? (uint16_t)v * DIM_PCT / 100 : v;
+        rgb_matrix_set_color(led, c[0] * s / 255, c[1] * s / 255, c[2] * s / 255);
     }
+}
+
+static void paint_base(uint8_t led_min, uint8_t led_max) {
+    uint8_t v = rgb_matrix_get_val();
+    for (uint8_t i = led_min; i < led_max; i++)
+        rgb_matrix_set_color(i, BASE_RGB[0] * v / 255, BASE_RGB[1] * v / 255, BASE_RGB[2] * v / 255);
+}
+
+static void paint_flashes(uint8_t led_min, uint8_t led_max) {
+#ifdef RGB_MATRIX_KEYREACTIVE_ENABLED
+    uint8_t v = rgb_matrix_get_val();
+    for (uint8_t j = 0; j < g_last_hit_tracker.count; j++) {
+        uint8_t  led = g_last_hit_tracker.index[j];
+        uint16_t t   = g_last_hit_tracker.tick[j];
+        if (led < led_min || led >= led_max || t >= FLASH_MS) continue;
+        uint16_t a = 255 - (uint32_t)t * 255 / FLASH_MS; // 255 at the press, fading to 0
+        uint8_t rgb[3];
+        for (uint8_t k = 0; k < 3; k++)
+            rgb[k] = (FLASH_RGB[k] * a + BASE_RGB[k] * (255 - a)) / 255 * v / 255;
+        rgb_matrix_set_color(led, rgb[0], rgb[1], rgb[2]);
+    }
+#endif
 }
 
 bool rgb_matrix_indicators_advanced_user(uint8_t led_min, uint8_t led_max) {
     uint8_t layer = get_highest_layer(layer_state);
-    if (layer != 1 && layer != 2) return false; // base layer: normal Vial lighting
+    if (layer == 0) { // magenta board, modifier colors, then green flashes on top
+        paint_base(led_min, led_max);
+        paint_keys(BASE_KEYS, ARRAY_SIZE(BASE_KEYS), led_min, led_max);
+        paint_flashes(led_min, led_max);
+        return false;
+    }
+    if (layer != 1 && layer != 2) return false;
     for (uint8_t i = led_min; i < led_max; i++) rgb_matrix_set_color(i, 0, 0, 0);
     if (layer == 1) paint_keys(NAV_KEYS, ARRAY_SIZE(NAV_KEYS), led_min, led_max);
-    else            paint_keys(MEDIA_KEYS, ARRAY_SIZE(MEDIA_KEYS), led_min, led_max);
+    else            paint_keys(NUM_KEYS, ARRAY_SIZE(NUM_KEYS), led_min, led_max);
     return false;
 }
 #endif
