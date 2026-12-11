@@ -242,13 +242,13 @@ static void paint_flashes(uint8_t led_min, uint8_t led_max) {
 bool rgb_matrix_indicators_advanced_user(uint8_t led_min, uint8_t led_max) {
     uint8_t layer = get_highest_layer(layer_state);
     if (layer == 0) { // magenta board, modifier colors, then green flashes on top
+        // TEST v03: magenta base and green flash turned off; Vial effect shows, modifiers on top
         if (finger_mode) {
             paint_fingers(led_min, led_max);
         } else {
-            paint_base(led_min, led_max);
             paint_keys(BASE_KEYS, ARRAY_SIZE(BASE_KEYS), led_min, led_max);
         }
-        paint_flashes(led_min, led_max);
+        (void)paint_base; (void)paint_flashes;
         return false;
     }
     if (layer != 1 && layer != 2) return false;
