@@ -131,6 +131,32 @@ static const uint8_t BASE_RGB[3]  = {255, 23, 209}; // base: magenta  #FF17D1
 static const uint8_t FLASH_RGB[3] = {23, 255, 69};  // keypress flash: green #17FF45
 #define FLASH_MS 400 // how long a keypress flash takes to fade
 
+// Finger colors for training mode (match the trainer's finger map; paste exact values from trainer -> Colors if they differ)
+static const uint8_t FINGER_RGB[][3] = {
+    {225, 60, 60},   // pinky:  red
+    {230, 140, 40},  // ring:   orange
+    {215, 195, 50},  // middle: yellow
+    {60, 200, 90},   // index:  green
+    {70, 120, 255},  // thumb:  blue
+};
+enum { F_PINKY, F_RING, F_MIDDLE, F_INDEX, F_THUMB };
+static bool finger_mode = false; // toggled with User 0 (on Nav); resets when unplugged
+
+static uint8_t finger_of(uint8_t row, uint8_t col) {
+    if (row == 0 || row == 7) return F_THUMB;
+    if (row <= 6) { // left half: col 5 outer pinky ... col 0 inner index
+        if (col >= 4) return F_PINKY;
+        if (col == 3) return F_RING;
+        if (col == 2) return F_MIDDLE;
+        return F_INDEX;
+    }
+    // right half: col 0 inner index ... col 5 outer pinky
+    if (col <= 1) return F_INDEX;
+    if (col == 2) return F_MIDDLE;
+    if (col == 3) return F_RING;
+    return F_PINKY;
+}
+
 #define DIM_PCT 40 // pinky backups glow at this % of the thumb keys
 
 typedef struct { uint8_t row, col, color, dim; } lit_t;
@@ -154,6 +180,7 @@ static const lit_t NAV_KEYS[] = {
     {11,1,C_MEDIA,0},{11,2,C_MEDIA,0},{11,3,C_MEDIA,0},                          // Prev Play Next
     {10,1,C_MEDIA,0},{10,2,C_MEDIA,0},{10,3,C_MEDIA,0},                          // Vol- Mute Vol+
     {9,1,C_SYS,0},                                                               // Caps Word
+    {11,4,C_SYS,0},                                                              // Training colors toggle (User 0)
     {0,5,C_TOBASE,0},                                                            // To base
 };
 
@@ -184,6 +211,18 @@ static void paint_base(uint8_t led_min, uint8_t led_max) {
         rgb_matrix_set_color(i, BASE_RGB[0] * v / 255, BASE_RGB[1] * v / 255, BASE_RGB[2] * v / 255);
 }
 
+static void paint_fingers(uint8_t led_min, uint8_t led_max) {
+    uint8_t v = rgb_matrix_get_val();
+    for (uint8_t r = 0; r < MATRIX_ROWS; r++) {
+        for (uint8_t c = 0; c < MATRIX_COLS; c++) {
+            uint8_t led = g_led_config.matrix_co[r][c];
+            if (led == NO_LED || led < led_min || led >= led_max) continue;
+            const uint8_t *f = FINGER_RGB[finger_of(r, c)];
+            rgb_matrix_set_color(led, f[0] * v / 255, f[1] * v / 255, f[2] * v / 255);
+        }
+    }
+}
+
 static void paint_flashes(uint8_t led_min, uint8_t led_max) {
 #ifdef RGB_MATRIX_KEYREACTIVE_ENABLED
     uint8_t v = rgb_matrix_get_val();
@@ -203,8 +242,12 @@ static void paint_flashes(uint8_t led_min, uint8_t led_max) {
 bool rgb_matrix_indicators_advanced_user(uint8_t led_min, uint8_t led_max) {
     uint8_t layer = get_highest_layer(layer_state);
     if (layer == 0) { // magenta board, modifier colors, then green flashes on top
-        paint_base(led_min, led_max);
-        paint_keys(BASE_KEYS, ARRAY_SIZE(BASE_KEYS), led_min, led_max);
+        if (finger_mode) {
+            paint_fingers(led_min, led_max);
+        } else {
+            paint_base(led_min, led_max);
+            paint_keys(BASE_KEYS, ARRAY_SIZE(BASE_KEYS), led_min, led_max);
+        }
         paint_flashes(led_min, led_max);
         return false;
     }
@@ -215,3 +258,14 @@ bool rgb_matrix_indicators_advanced_user(uint8_t led_min, uint8_t led_max) {
     return false;
 }
 #endif
+
+// User 0 (Vial: User tab) toggles training mode: base layer lit in finger colors
+bool process_record_user(uint16_t keycode, keyrecord_t *record) {
+#ifdef RGB_MATRIX_ENABLE
+    if (keycode == QK_USER_0) {
+        if (record->event.pressed) finger_mode = !finger_mode;
+        return false;
+    }
+#endif
+    return true;
+}
