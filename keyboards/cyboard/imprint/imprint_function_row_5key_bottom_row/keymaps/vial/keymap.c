@@ -109,7 +109,7 @@ const uint16_t PROGMEM keymaps[][MATRIX_ROWS][MATRIX_COLS] = {
 // ===== Lighting: magenta base with green keypress flash and colored modifiers; dark board with color-coded keys on Nav and Numpad =====
 // Set Vial's RGB Effect to Solid Color; on the base layer this code draws every key.
 #ifdef RGB_MATRIX_ENABLE
-enum { C_OFF, C_NAV, C_EDIT, C_CAPTURE, C_MEDIA, C_SYS, C_NUM, C_TOBASE, C_SHIFT, C_CTRL, C_ALT, C_TAB, C_NAVKEY };
+enum { C_OFF, C_NAV, C_EDIT, C_CAPTURE, C_MEDIA, C_SYS, C_NUM, C_TOBASE, C_SHIFT, C_CTRL, C_ALT, C_TAB, C_NAVKEY, C_ON };
 
 static const uint8_t PALETTE[][3] = {
     {0, 0, 0},       // off
@@ -125,6 +125,7 @@ static const uint8_t PALETTE[][3] = {
     {255, 194, 26},  // alt: amber              #FFC21A
     {242, 242, 255}, // tab: soft white         #F2F2FF
     {23, 255, 209},  // nav tap-dance key: teal #17FFD1
+    {40, 255, 80},   // toggle on: green        #28FF50
 };
 
 static const uint8_t BASE_RGB[3]  = {255, 23, 209}; // base: magenta  #FF17D1
@@ -141,6 +142,8 @@ static const uint8_t FINGER_RGB[][3] = {
 };
 enum { F_PINKY, F_RING, F_MIDDLE, F_INDEX, F_THUMB };
 static bool finger_mode = false; // toggled with F24 (on Nav); resets when unplugged
+// Training mode is carried as layer 9 (all transparent in Vial), so the right half sees it through the shared layer state.
+#define FINGER_LAYER_BIT ((layer_state_t)1 << 9)
 
 static uint8_t finger_of(uint8_t row, uint8_t col) {
     if (row == 0 || row == 7) return F_THUMB;
@@ -240,10 +243,11 @@ static void paint_flashes(uint8_t led_min, uint8_t led_max) {
 }
 
 bool rgb_matrix_indicators_advanced_user(uint8_t led_min, uint8_t led_max) {
-    uint8_t layer = get_highest_layer(layer_state);
-    if (layer == 0) { // magenta board, modifier colors, then green flashes on top
-        // TEST v03: magenta base and green flash turned off; Vial effect shows, modifiers on top
-        if (finger_mode) {
+    bool    fingers = layer_state & FINGER_LAYER_BIT;
+    uint8_t layer   = get_highest_layer(layer_state & ~FINGER_LAYER_BIT);
+    if (layer == 0) {
+        // TEST: magenta base and green flash still off; Vial effect shows, modifiers on top
+        if (fingers) {
             paint_fingers(led_min, led_max);
         } else {
             paint_keys(BASE_KEYS, ARRAY_SIZE(BASE_KEYS), led_min, led_max);
@@ -253,7 +257,13 @@ bool rgb_matrix_indicators_advanced_user(uint8_t led_min, uint8_t led_max) {
     }
     if (layer != 1 && layer != 2) return false;
     for (uint8_t i = led_min; i < led_max; i++) rgb_matrix_set_color(i, 0, 0, 0);
-    if (layer == 1) paint_keys(NAV_KEYS, ARRAY_SIZE(NAV_KEYS), led_min, led_max);
+    if (layer == 1) {
+        paint_keys(NAV_KEYS, ARRAY_SIZE(NAV_KEYS), led_min, led_max);
+        if (fingers) { // toggle key turns green while training mode is on
+            static const lit_t on = {11, 4, C_ON, 0};
+            paint_keys(&on, 1, led_min, led_max);
+        }
+    }
     else            paint_keys(NUM_KEYS, ARRAY_SIZE(NUM_KEYS), led_min, led_max);
     return false;
 }
@@ -264,9 +274,19 @@ bool rgb_matrix_indicators_advanced_user(uint8_t led_min, uint8_t led_max) {
 bool process_record_user(uint16_t keycode, keyrecord_t *record) {
 #ifdef RGB_MATRIX_ENABLE
     if (keycode == KC_F24) {
-        if (record->event.pressed) finger_mode = !finger_mode;
+        if (record->event.pressed) {
+            finger_mode = !finger_mode;
+            layer_state_set(layer_state); // re-apply so the layer 9 flag updates now
+        }
         return false;
     }
 #endif
     return true;
 }
+
+#ifdef RGB_MATRIX_ENABLE
+// Keep the training flag (layer 9) on or off through every layer change, including TO()
+layer_state_t layer_state_set_user(layer_state_t state) {
+    return finger_mode ? (state | FINGER_LAYER_BIT) : (state & ~FINGER_LAYER_BIT);
+}
+#endif
