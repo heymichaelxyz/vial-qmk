@@ -140,7 +140,7 @@ static const uint8_t FINGER_RGB[][3] = {
     {70, 120, 255},  // thumb:  blue
 };
 enum { F_PINKY, F_RING, F_MIDDLE, F_INDEX, F_THUMB };
-static bool finger_mode = false; // toggled with User 0 (on Nav); resets when unplugged
+static bool finger_mode = false; // toggled with F24 (on Nav); resets when unplugged
 
 static uint8_t finger_of(uint8_t row, uint8_t col) {
     if (row == 0 || row == 7) return F_THUMB;
@@ -180,7 +180,7 @@ static const lit_t NAV_KEYS[] = {
     {11,1,C_MEDIA,0},{11,2,C_MEDIA,0},{11,3,C_MEDIA,0},                          // Prev Play Next
     {10,1,C_MEDIA,0},{10,2,C_MEDIA,0},{10,3,C_MEDIA,0},                          // Vol- Mute Vol+
     {9,1,C_SYS,0},                                                               // Caps Word
-    {11,4,C_SYS,0},                                                              // Training colors toggle (User 0)
+    {11,4,C_SYS,0},                                                              // Training colors toggle (F24)
     {0,5,C_TOBASE,0},                                                            // To base
 };
 
@@ -259,10 +259,11 @@ bool rgb_matrix_indicators_advanced_user(uint8_t led_min, uint8_t led_max) {
 }
 #endif
 
-// User 0 (Vial: User tab) toggles training mode: base layer lit in finger colors
+// F24 (Vial: App, Media and Mouse tab) toggles training mode: base layer lit in finger colors.
+// Caught here and never sent to the computer. (Vial's User keys are Cyboard's trackball keycodes.)
 bool process_record_user(uint16_t keycode, keyrecord_t *record) {
 #ifdef RGB_MATRIX_ENABLE
-    if (keycode == QK_USER_0) {
+    if (keycode == KC_F24) {
         if (record->event.pressed) finger_mode = !finger_mode;
         return false;
     }
