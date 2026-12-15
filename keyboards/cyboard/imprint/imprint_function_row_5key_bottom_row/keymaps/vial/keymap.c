@@ -107,7 +107,7 @@ const uint16_t PROGMEM keymaps[][MATRIX_ROWS][MATRIX_COLS] = {
     )
 };
 // ===== Lighting: magenta base with green keypress flash and colored modifiers; dark board with color-coded keys on Nav and Numpad =====
-// Set Vial's RGB Effect to Solid Color; on the base layer this code draws every key.
+// Base layer: Vial's effect shows (Solid Reactive, #1756FF, speed about 20% rests on magenta); this code draws the modifiers on top.
 #ifdef RGB_MATRIX_ENABLE
 enum { C_OFF, C_NAV, C_EDIT, C_CAPTURE, C_MEDIA, C_SYS, C_NUM, C_TOBASE, C_SHIFT, C_CTRL, C_ALT, C_TAB, C_NAVKEY, C_ON, C_CUT, C_COPY, C_UNDO, C_OP, C_NUMENT };
 
@@ -171,10 +171,11 @@ static uint8_t finger_of(uint8_t row, uint8_t col) {
 typedef struct { uint8_t row, col, color, dim; } lit_t;
 
 // Layer 0: modifiers drawn over the magenta base (matrix row, col, color, dim)
+// Layout v08: Shift on the upper middle thumb key on both hands
 static const lit_t BASE_KEYS[] = {
-    {0,2,C_CTRL,0}, {0,1,C_TAB,0},                  // left thumb upper: LCtrl, Tab
-    {0,7,C_SHIFT,0},{0,6,C_ALT,0}, {0,5,C_NAVKEY,0}, // left thumb lower: OSM LShift, LAlt, Nav tap dance
-    {7,6,C_SHIFT,0},                                // right thumb: OSM RShift
+    {0,2,C_SHIFT,0},{0,1,C_TAB,0},                  // left thumb upper: OSM LShift, Tab
+    {0,7,C_CTRL,0}, {0,6,C_ALT,0}, {0,5,C_NAVKEY,0}, // left thumb lower: LCtrl, LAlt, Nav tap dance
+    {7,2,C_SHIFT,0},                                // right thumb upper middle: OSM RShift
     {4,5,C_TAB,1}, {3,5,C_CTRL,1}, {2,5,C_SHIFT,1}, // left pinky backups: Tab, LCtrl, LShift
     {9,5,C_SHIFT,1},                                // right pinky backup: RShift
     {1,4,C_UNDO,0},                                 // Undo (bottom row), violet like Undo on Nav
